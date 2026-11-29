@@ -750,6 +750,8 @@ apps:
                 hostPath: /mnt/tank1/encrypted/apps/paperlessngx/consume/paperless-gpt-auto/Michael/AWS
               downloads-aventini:
                 hostPath: /mnt/tank1/encrypted/apps/paperlessngx/consume/paperless-gpt-auto/Tatjana/Aventini
+              downloads-direkt1822:
+                hostPath: /mnt/tank1/encrypted/apps/paperlessngx/consume/paperless-gpt-auto/Tatjana/1822direkt
           portalDocumentDownloader:
             portals:
               treubau:
@@ -977,6 +979,24 @@ apps:
                   AVENTINI_EMAIL: /portal-document-downloader/AVENTINI_EMAIL
                   AVENTINI_PASSWORD: /portal-document-downloader/AVENTINI_PASSWORD
                   AVENTINI_TOTP_SECRET: /portal-document-downloader/AVENTINI_TOTP_SECRET
+              direkt1822:
+                enabled: true
+                # Account statements, letters and information sheets from the
+                # 1822direkt Postbox. Logins normally need approval in the
+                # 1822TAN+ app; DIREKT1822_DEVICE_TOKEN is the cookie of a browser
+                # marked as trusted, which skips that step so this runs on its
+                # schedule. The token expires 2028-01-03 and stops working if the
+                # device "portal-document-downloader" is removed in the online
+                # banking; renewing it takes one interactive browser login.
+                schedule: "0 20 15 * *"
+                suspend: false
+                flat: true
+                env:
+                  PORTAL: "direkt1822"
+                secrets:
+                  DIREKT1822_USERNAME: /portal-document-downloader/DIREKT1822_USERNAME
+                  DIREKT1822_PIN: /portal-document-downloader/DIREKT1822_PIN
+                  DIREKT1822_DEVICE_TOKEN: /portal-document-downloader/DIREKT1822_DEVICE_TOKEN
   c24-document-downloader:
     enabled: true
     argocd:
