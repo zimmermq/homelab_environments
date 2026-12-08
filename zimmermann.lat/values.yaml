@@ -107,7 +107,7 @@ apps:
                 - admin
                 - venice-autobook
   venice-autobook-pfitzenmeier:
-    enabled: true
+    enabled: false
     argocd:
       helm:
         values:
