@@ -765,9 +765,8 @@ apps:
                   PORTAL: "treubau"
                   TREUBAU_COMPANY: "treubau"
                 secrets:
-                  TREUBAU_KURZNAME: /portal-document-downloader/TREUBAU_KURZNAME
+                  TREUBAU_EMAIL: /portal-document-downloader/TREUBAU_EMAIL
                   TREUBAU_PASSWORT: /portal-document-downloader/TREUBAU_PASSWORT
-                  TREUBAU_OBJEKT: /portal-document-downloader/TREUBAU_OBJEKT
                   TREUBAU_SUBDIR: /portal-document-downloader/TREUBAU_SUBDIR
               facilioo:
                 enabled: true
