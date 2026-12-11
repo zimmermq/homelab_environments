@@ -86,3 +86,12 @@ GetWindowStatusIntent:
       {%- else %}
       Nein, alle Fenster sind geschlossen.
       {%- endif %}
+
+# Opening the skill ("Alexa, oeffne Mein Zuhause") sends a LaunchRequest, which Home Assistant
+# maps to the intent named after the skill ID. The reprompt keeps the session open, so the next
+# question reaches this skill instead of Alexa's own interpretation.
+amzn1.ask.skill.4c138782-0d00-42f8-9255-f588b18cd6e3:
+  speech:
+    text: Was möchtest du wissen?
+  reprompt:
+    text: Du kannst zum Beispiel fragen, ob Fenster offen sind.
