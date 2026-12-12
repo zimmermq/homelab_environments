@@ -620,6 +620,8 @@ apps:
                 hostPath: /mnt/tank1/encrypted/apps/immich/redis
               cli:
                 hostPath: /mnt/tank1/encrypted/apps/immich-old/library/library/3312b68f-9fa6-48c2-a851-59ae2d764d44/
+              model-cache:
+                hostPath: /mnt/tank1/encrypted/apps/immich/model-cache
           importJob:
             enabled: false
           smtp:
