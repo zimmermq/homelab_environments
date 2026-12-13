@@ -7,31 +7,6 @@
 # restart. A fresh install therefore starts each helper at its minimum; set the
 # "Default:" values noted below once.
 
-# Window Open Automation - Trigger Time
-# Used by: automation.fenster_zu_lange_offen
-# Purpose: How long a window must be open before the first notification is sent
-# Default: 10 minutes
-window_open_trigger_minutes:
-  name: "Fenster offen - Wartezeit bis Benachrichtigung"
-  min: 1
-  max: 60
-  step: 1
-  unit_of_measurement: "min"
-  icon: mdi:window-open
-
-# Window Open Automation - Repeat Interval
-# Used by: automation.fenster_zu_lange_offen
-# Purpose: How long to wait between repeated notifications while window remains open
-# Special: Set to 0 to disable repeating notifications (only notify once)
-# Default: 60 minutes (1 hour)
-window_notification_repeat_minutes:
-  name: "Fenster offen - Wiederholungsintervall"
-  min: 0
-  max: 360
-  step: 5
-  unit_of_measurement: "min"
-  icon: mdi:clock-alert
-
 # Humidity Automation - Humidity Threshold
 # Used by: automation.wohnraumfeuchtigkeit
 # Purpose: Humidity percentage threshold that triggers notifications
@@ -68,18 +43,6 @@ humidity_notification_repeat_minutes:
   step: 30
   unit_of_measurement: "min"
   icon: mdi:clock-alert
-
-# Window Open Automation - All Clear Notification Toggle
-# Used by: automation.fenster_zu_lange_offen
-# Purpose: Whether to send a notification when all windows are closed
-# Default: 1 (enabled)
-window_send_allclear_notification:
-  name: "Fenster offen - 'Alles OK' Benachrichtigung senden"
-  min: 0
-  max: 1
-  step: 1
-  icon: mdi:check-circle
-  mode: box
 
 # Humidity Automation - All Clear Notification Toggle
 # Used by: automation.wohnraumfeuchtigkeit

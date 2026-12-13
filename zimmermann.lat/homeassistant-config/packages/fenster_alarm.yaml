@@ -1,0 +1,267 @@
+# Window alarm (Fenster zu lange offen)
+#
+# Notifies all phones when any window (binary_sensor with device_class window)
+# stays open longer than a configurable time, repeats while it stays open, and
+# sends an all-clear once every window is closed. Optionally announces the
+# open windows on the Echos whose room switch is on.
+#
+# Helpers (configurable in Settings -> Devices & Services -> Helpers):
+#   - input_number.window_open_trigger_minutes        -> wait before the first alarm
+#   - input_number.window_notification_repeat_minutes -> repeat interval, 0 = alarm once
+#   - input_number.window_send_allclear_notification  -> 1 = send the all-clear
+#   - input_number.window_alexa_volume                -> Echo volume for the announcement
+#   - input_boolean.fenster_alexa_enabled             -> master switch for Alexa announcements
+#   - input_boolean.fenster_alexa_buero / _echo_studio / _echo_dot / _schlafzimmer
+#                                                     -> per-room Echo switches
+#
+# The input_numbers have no "initial:": it would reset the value set in the UI on
+# each restart. A fresh install starts each one at its minimum; set the
+# "Default:" values noted below once.
+
+input_number:
+  # Default: 10 minutes
+  window_open_trigger_minutes:
+    name: "Fenster offen - Wartezeit bis Benachrichtigung"
+    min: 1
+    max: 60
+    step: 1
+    unit_of_measurement: "min"
+    icon: mdi:window-open
+
+  # Default: 60 minutes. 0 disables repeating (alarm only once).
+  window_notification_repeat_minutes:
+    name: "Fenster offen - Wiederholungsintervall"
+    min: 0
+    max: 360
+    step: 5
+    unit_of_measurement: "min"
+    icon: mdi:clock-alert
+
+  # Default: 1 (send the all-clear)
+  window_send_allclear_notification:
+    name: "Fenster offen - 'Alles OK' Benachrichtigung senden"
+    min: 0
+    max: 1
+    step: 1
+    icon: mdi:check-circle
+    mode: box
+
+  # Default: 0.6. The Echos are usually set very low for music, and they speak
+  # text-to-speech much quieter than music at the same level, so announcements
+  # are raised to this volume for their duration.
+  window_alexa_volume:
+    name: "Fenster offen - Alexa Lautstärke"
+    min: 0.1
+    max: 1
+    step: 0.05
+    icon: mdi:volume-high
+
+input_boolean:
+  # Set by the alarm while it is active; decides whether the all-clear goes out.
+  window_alert_active:
+    name: "Fenster Alarm aktiv"
+    icon: mdi:window-open-variant
+    initial: false
+
+  fenster_alexa_enabled:
+    name: "Fenster Alarm - Alexa Ankündigung"
+    icon: mdi:account-voice
+
+  fenster_alexa_buero:
+    name: "Fenster Alarm - Alexa Büro"
+    icon: mdi:speaker
+
+  fenster_alexa_echo_studio:
+    name: "Fenster Alarm - Alexa Wohnzimmer"
+    icon: mdi:speaker
+
+  fenster_alexa_echo_dot:
+    name: "Fenster Alarm - Alexa Bad"
+    icon: mdi:speaker
+
+  fenster_alexa_schlafzimmer:
+    name: "Fenster Alarm - Alexa Schlafzimmer"
+    icon: mdi:speaker
+
+script:
+  fenster_alexa_ansage:
+    alias: Fenster Alarm - Alexa Ansage
+    description: >
+      Says a message on every Echo whose fenster_alexa_* room switch is on, at
+      the volume input_number.window_alexa_volume, and afterwards gives each
+      Echo its previous volume back.
+    icon: mdi:bullhorn
+    # queued: a second alarm while one is being spoken waits instead of being dropped.
+    mode: queued
+    fields:
+      message:
+        name: Nachricht
+        required: true
+        selector:
+          text:
+    sequence:
+      - condition: state
+        entity_id: input_boolean.fenster_alexa_enabled
+        state: "on"
+      # Room switch -> Echo media player (for volume and pause) -> its speak entity.
+      # A new Echo must be added here and get its own fenster_alexa_* switch.
+      - variables:
+          echos: >
+            {% set rooms = [
+              ('input_boolean.fenster_alexa_buero', 'media_player.buro', 'notify.buro_sprechen'),
+              ('input_boolean.fenster_alexa_echo_studio', 'media_player.wohnzimmer', 'notify.michaels_echo_studio_sprechen'),
+              ('input_boolean.fenster_alexa_echo_dot', 'media_player.bad', 'notify.michaels_echo_dot_sprechen'),
+              ('input_boolean.fenster_alexa_schlafzimmer', 'media_player.schlafzimmer', 'notify.schlafzimmer_sprechen'),
+            ] %}
+            {% set ns = namespace(out=[]) %}
+            {% for toggle, player, speaker in rooms if is_state(toggle, 'on') %}
+              {% set ns.out = ns.out + [{'player': player, 'speaker': speaker,
+                                         'volume': state_attr(player, 'volume_level'),
+                                         'was_playing': is_state(player, 'playing')}] %}
+            {% endfor %}
+            {{ ns.out }}
+          playing: "{{ echos | selectattr('was_playing') | map(attribute='player') | list }}"
+      - condition: template
+        value_template: "{{ echos | count > 0 }}"
+      # Amazon starts speaking a few seconds after the request, while a volume
+      # change takes effect at once. Pausing the music makes the early volume
+      # raise and the late restore below inaudible; without the pause the music
+      # turns loud before the speech and the restore cuts into it.
+      - if:
+          - condition: template
+            value_template: "{{ playing | count > 0 }}"
+        then:
+          - action: media_player.media_pause
+            target:
+              entity_id: "{{ playing }}"
+            continue_on_error: true
+          - delay:
+              seconds: 1
+      - action: media_player.volume_set
+        target:
+          entity_id: "{{ echos | map(attribute='player') | list }}"
+        data:
+          volume_level: "{{ states('input_number.window_alexa_volume') | float(0.6) }}"
+      - delay:
+          seconds: 1
+      - action: notify.send_message
+        target:
+          entity_id: "{{ echos | map(attribute='speaker') | list }}"
+        data:
+          message: "{{ message }}"
+      # Amazon's start-up delay plus speaking time. HA gets no signal when the
+      # speech ends, so this errs long; with the music paused that is inaudible,
+      # while restoring too early makes the end of the message quiet.
+      - delay:
+          seconds: "{{ 8 + ((message | length / 10) | round(0, 'ceil') | int) }}"
+      - repeat:
+          for_each: "{{ echos | selectattr('volume', 'number') | list }}"
+          sequence:
+            - action: media_player.volume_set
+              target:
+                entity_id: "{{ repeat.item.player }}"
+              data:
+                volume_level: "{{ repeat.item.volume }}"
+      - if:
+          - condition: template
+            value_template: "{{ playing | count > 0 }}"
+        then:
+          - delay:
+              seconds: 1
+          - action: media_player.media_play
+            target:
+              entity_id: "{{ playing }}"
+            continue_on_error: true
+
+automation:
+  - id: '1760352904001'
+    alias: Fenster zu lange offen
+    description: Benachrichtigung nach konfigurierbarer Zeit, dann optional wiederholen (wenn Intervall > 0)
+    trigger:
+    - platform: template
+      value_template: >
+        {{ expand(states.binary_sensor)
+           | selectattr('attributes.device_class', 'eq', 'window')
+           | selectattr('state', 'eq', 'on')
+           | list | count > 0 }}
+      for:
+        minutes: "{{ states('input_number.window_open_trigger_minutes') | int }}"
+    condition: []
+    action:
+    - service: notify.all_devices
+      data:
+        title: Fenster zu lange offen!
+        message: >
+          {% set windows = expand(states.binary_sensor)
+             | selectattr('attributes.device_class', 'eq', 'window')
+             | selectattr('state', 'eq', 'on')
+             | map(attribute='name') | list %}
+          Die folgenden Fenster sind geöffnet: {{ windows | join(', ') }}
+    # An Alexa or Amazon failure must not stop the phone alarm or the repeats.
+    - action: script.fenster_alexa_ansage
+      continue_on_error: true
+      data:
+        message: >
+          {% set windows = expand(states.binary_sensor)
+             | selectattr('attributes.device_class', 'eq', 'window')
+             | selectattr('state', 'eq', 'on')
+             | map(attribute='name') | list %}
+          Achtung! Die folgenden Fenster sind zu lange geöffnet: {{ windows | join(', ') }}
+    - service: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.window_alert_active
+    - repeat:
+        while:
+        - condition: template
+          value_template: >
+            {{ (expand(states.binary_sensor)
+               | selectattr('attributes.device_class', 'eq', 'window')
+               | selectattr('state', 'eq', 'on')
+               | list | count > 0) and
+               (states('input_number.window_notification_repeat_minutes') | int > 0) }}
+        sequence:
+        - delay:
+            minutes: "{{ states('input_number.window_notification_repeat_minutes') | int }}"
+        - condition: template
+          value_template: >
+            {{ expand(states.binary_sensor)
+               | selectattr('attributes.device_class', 'eq', 'window')
+               | selectattr('state', 'eq', 'on')
+               | list | count > 0 }}
+        - service: notify.all_devices
+          data:
+            title: Fenster zu lange offen!
+            message: >
+              {% set windows = expand(states.binary_sensor)
+                 | selectattr('attributes.device_class', 'eq', 'window')
+                 | selectattr('state', 'eq', 'on')
+                 | map(attribute='name') | list %}
+              Die folgenden Fenster sind geöffnet: {{ windows | join(', ') }}
+        - action: script.fenster_alexa_ansage
+          continue_on_error: true
+          data:
+            message: >
+              {% set windows = expand(states.binary_sensor)
+                 | selectattr('attributes.device_class', 'eq', 'window')
+                 | selectattr('state', 'eq', 'on')
+                 | map(attribute='name') | list %}
+              Achtung! Die folgenden Fenster sind zu lange geöffnet: {{ windows | join(', ') }}
+    - condition: template
+      value_template: >
+        {{ (states('input_number.window_send_allclear_notification') | int == 1) and
+           (is_state('input_boolean.window_alert_active', 'on')) }}
+    # With a repeat interval of 0 the loop above is skipped, so wait here until all
+    # windows are closed; otherwise the all-clear would go out while one is open.
+    - wait_template: >
+        {{ expand(states.binary_sensor)
+           | selectattr('attributes.device_class', 'eq', 'window')
+           | selectattr('state', 'eq', 'on')
+           | list | count == 0 }}
+    - service: notify.all_devices
+      data:
+        title: Alle Fenster geschlossen
+        message: Alle Fenster sind jetzt geschlossen.
+    - service: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.window_alert_active
+    mode: single
