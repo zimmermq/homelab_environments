@@ -711,6 +711,20 @@ apps:
               pvcMounts:
                 config:
                   hostPath: /mnt/tank1/encrypted/apps/stirlingpdf/config
+              # The image sizes the Java heap from the container limit (70 %
+              # of it); without one it sizes from the host's 64 GB and a large
+              # OCR job can take memory the other apps on this node need.
+              resources:
+                limits:
+                  memory: "4Gi"
+              envFrom:
+                configMapRef: stirlingpdf-env
+            # Environment variables override /configs/settings.yml, which only
+            # lives on the volume. Every route already logs in through the
+            # gateway's OIDC; Stirling's own accounts would add a second login.
+            configMaps:
+              stirlingpdf-env:
+                SECURITY_ENABLELOGIN: "false"
   portal-document-downloader:
     enabled: true
     argocd:
