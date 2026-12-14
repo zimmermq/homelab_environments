@@ -65,7 +65,10 @@ apps:
     argocd:
       targetRevision: ~
       helm:
-        values: {}
+        values:
+          # Argo CD manages its own install and upgrades (homelab-iac
+          # apps/argocd/values.yaml); scripts/setup.sh then leaves it alone.
+          selfManaged: true
   akeyless:
     enabled: true
     argocd:
